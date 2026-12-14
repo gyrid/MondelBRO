@@ -46,20 +46,20 @@ class MainViewModel: ViewModel() {
         if (point == last) return
 
         if (!panSaved) {
-            cancelAction.save(plane)
+            cancelAction.save(base)
             panSaved = true
         }
 
         val dx = (point.x - last.x) / plane.xDen
         val dy = (point.y - last.y) / plane.yDen
 
-        plane = plane.copy(
-            xMin = plane.xMin - dx,
-            xMax = plane.xMax - dx,
-            yMin = plane.yMin + dy,
-            yMax = plane.yMax + dy
+        base = base.copy(
+            xMin = base.xMin - dx,
+            xMax = base.xMax - dx,
+            yMin = base.yMin + dy,
+            yMax = base.yMax + dy
         )
-        base = plane.copy()
+        onCanvasSizeChange(IntSize(plane.width, plane.height))
         panPoint = point
     }
 
@@ -84,10 +84,11 @@ class MainViewModel: ViewModel() {
             val xMax = Converter.xScrToCrt(selectionRect.bottomRight!!.x, plane)
             val yMin = Converter.yScrToCrt(selectionRect.bottomRight!!.y, plane)
 
-            cancelAction.save(plane)
-            base = base.copy(xMin, xMax, yMin, yMax)
-            plane = base.expandToRatio(plane.width.toDouble() / plane.height)
-                .copy(width = plane.width, height = plane.height)
+            if (xMin < xMax && yMin < yMax) {
+                cancelAction.save(base)
+                base = base.copy(xMin, xMax, yMin, yMax)
+                onCanvasSizeChange(IntSize(plane.width, plane.height))
+            }
         }
 
         selectionRect = selectionRect.clear()
@@ -96,11 +97,9 @@ class MainViewModel: ViewModel() {
     private val cancelAction = Task6CancelAction()
 
     fun undo() {
-        val previous = cancelAction.undo() ?: return   // если пусто, то ничего не делаем
-        plane = previous.copy(
-            width = plane.width,
-            height = plane.height
-        ) // на основе копии previous создаётся новое окно с новыми размерами окна
+        val previous = cancelAction.undo() ?: return
+        base = previous.copy()
+        onCanvasSizeChange(IntSize(plane.width, plane.height))
     }
     fun selectJuliaPoint(pos: Offset) {
         juliaPoint = Complex(
@@ -119,10 +118,9 @@ class MainViewModel: ViewModel() {
         viewModelScope.launch {
             val loadedPlane = FractalFileManager.load()
             if (loadedPlane != null) {
-                plane = loadedPlane.copy(
-                    width = plane.width,
-                    height = plane.height
-                )
+                cancelAction.save(base)
+                base = loadedPlane.copy()
+                onCanvasSizeChange(IntSize(plane.width, plane.height))
             }
         }
     }
